@@ -6,6 +6,9 @@ rust-version = "1.100"
 description = "High-performance 100% pure Rust Windows file and folder unlocker (zero external dependencies)"
 license = "MIT"
 readme = "README.md"
+authors = ["Edmond NOUMEGNI << Hacker Éthique >>"]
+homepage = "https://portfolio-nine-jade-22.vercel.app/"
+repository = "https://github.com/400boys/Items_Unlocker"
 
 [lib]
 name = "items_unlocker"

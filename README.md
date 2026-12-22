@@ -13,6 +13,8 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-0%20%28std%20only%29-8B5CF6?style=flat-square)
 ![Size](https://img.shields.io/badge/binary-882%20Ko%20portable-EC4899?style=flat-square)
 
+<sub>⚡️ 100 % Rust crafté par <b>Edmond NOUMEGNI &lt;&lt; Hacker Éthique &gt;&gt;</b> · <a href="https://portfolio-nine-jade-22.vercel.app/">🌐 Portfolio</a></sub>
+
 *[English below — interface bilingue FR/EN auto-détectée]*
 
 </div>
@@ -194,5 +196,6 @@ Les tests créent de vrais fichiers verrouillés par de vrais processus et véri
 [MIT](LICENSE) — utilisez, modifiez, redistribuez librement.
 
 <div align="center">
-<sub>Items_Unlocker — un débloqueur honnête : du code qu'on peut lire, un binaire qu'on peut compter.</sub>
+<sub>Items_Unlocker — un débloqueur honnête : du code qu'on peut lire, un binaire qu'on peut compter.</sub><br/>
+<sub>⚡️ Crafté avec ♥ &amp; 100 % Rust par <b>Edmond NOUMEGNI &lt;&lt; Hacker Éthique &gt;&gt;</b> · <a href="https://portfolio-nine-jade-22.vercel.app/">portfolio-nine-jade-22.vercel.app</a></sub>
 </div>

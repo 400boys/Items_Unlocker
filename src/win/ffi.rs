@@ -218,6 +218,9 @@ pub const WM_CONTEXTMENU: UINT = 0x007B;
 pub const WM_LBUTTONDOWN: UINT = 0x0201;
 pub const WM_LBUTTONUP: UINT = 0x0202;
 pub const WM_MOUSEMOVE: UINT = 0x0200;
+pub const WM_SETCURSOR: UINT = 0x0020;
+pub const HTCLIENT: i32 = 1;
+pub const IDC_HAND: *const u16 = 32649 as *const u16;
 pub const WM_MOUSELEAVE: UINT = 0x02A3;
 pub const WM_KEYDOWN: UINT = 0x0100;
 pub const VK_DELETE: WPARAM = 0x2E;
@@ -229,6 +232,8 @@ pub const TME_LEAVE: DWORD = 0x0000_0002;
 pub const SS_LEFT: DWORD = 0x0000_0000;
 pub const SS_CENTERIMAGE: DWORD = 0x0000_0200;
 pub const SS_ENDELLIPSIS: DWORD = 0x0000_4000;
+pub const SS_CENTER: DWORD = 0x0000_0001;
+pub const SS_NOTIFY: DWORD = 0x0000_0100;
 
 pub const ES_AUTOHSCROLL: DWORD = 0x0080;
 pub const ES_READONLY: DWORD = 0x0800;
@@ -1215,6 +1220,23 @@ unsafe extern "system" {
     ) -> LONG;
     pub fn RegDeleteTreeW(h_key: HKEY, lp_sub_key: *const u16) -> LONG;
     pub fn RegCloseKey(h_key: HKEY) -> LONG;
+}
+
+// ============================================================================
+// shell32.dll
+// ============================================================================
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+    /// Opens a document or URL with its default shell handler (author portfolio link).
+    pub fn ShellExecuteW(
+        hwnd: HWND,
+        lp_operation: *const u16,
+        lp_file: *const u16,
+        lp_parameters: *const u16,
+        lp_directory: *const u16,
+        n_show_cmd: i32,
+    ) -> HINSTANCE;
 }
 
 // ============================================================================

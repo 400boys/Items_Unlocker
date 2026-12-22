@@ -346,6 +346,9 @@ pub fn run_cli(cmd: Command) -> i32 {
         }
         Command::Version => {
             println!("Items_Unlocker v{}", env!("CARGO_PKG_VERSION"));
+            println!(
+                "⚡️ Crafted by Edmond NOUMEGNI << Hacker Éthique >> — https://portfolio-nine-jade-22.vercel.app/"
+            );
             0
         }
         Command::Shell { op, lang } => match op {
@@ -436,7 +439,10 @@ OPTIONS :
       --json          Sortie structurée au format JSON
       --lang fr|en    Force la langue d'affichage (auto-détectée par défaut)
   -h, --help          Affiche cette aide
-  -v, --version       Affiche la version"#,
+  -v, --version       Affiche la version
+
+AUTEUR :
+  ⚡️ Crafté par Edmond NOUMEGNI << Hacker Éthique >> — https://portfolio-nine-jade-22.vercel.app/"#,
             env!("CARGO_PKG_VERSION")
         );
     } else {
@@ -467,7 +473,10 @@ OPTIONS :
       --json          Machine-readable JSON output
       --lang fr|en    Override display language (auto-detected by default)
   -h, --help          Show this help
-  -v, --version       Show version"#,
+  -v, --version       Show version
+
+AUTHOR :
+  ⚡️ Crafted by Edmond NOUMEGNI << Hacker Éthique >> — https://portfolio-nine-jade-22.vercel.app/"#,
             env!("CARGO_PKG_VERSION")
         );
     }

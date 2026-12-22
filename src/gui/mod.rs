@@ -83,6 +83,7 @@ const IDC_BTN_MORE: i32 = 206;
 const IDC_BTN_HELP_FORCED: i32 = 207;
 const IDC_LBL_FILES: i32 = 208;
 const IDC_LBL_DETAIL: i32 = 209;
+const IDC_LBL_SIGNATURE: i32 = 210;
 
 // Rename modal button IDs
 const IDC_REN_LIST: i32 = 301;
@@ -96,6 +97,7 @@ const CMD_UNLOCK_MAIN: usize = IDC_BTN_UNLOCK_MAIN as usize;
 const CMD_UNLOCK_ARROW: usize = IDC_BTN_UNLOCK_ARROW as usize;
 const CMD_MORE: usize = IDC_BTN_MORE as usize;
 const CMD_HELP_FORCED: usize = IDC_BTN_HELP_FORCED as usize;
+const CMD_SIGNATURE: usize = IDC_LBL_SIGNATURE as usize;
 
 // Menu command IDs
 const IDM_UNLOCK_DELETE: usize = 1001;
@@ -139,6 +141,7 @@ struct AppState {
     font_title: ffi::HFONT,
     font_small_bold: ffi::HFONT,
     font_hint_title: ffi::HFONT,
+    font_mono: ffi::HFONT,
     list_items: ffi::HWND,
     list_locks: ffi::HWND,
     row_imagelist: ffi::HIMAGELIST,
@@ -151,6 +154,7 @@ struct AppState {
     btn_help_forced: ffi::HWND,
     lbl_files: ffi::HWND,
     lbl_detail: ffi::HWND,
+    lbl_signature: ffi::HWND,
     hover_id: i32,
     forced_mode: bool,
     items: Vec<String>,
@@ -414,6 +418,7 @@ impl AppState {
             ffi::SetWindowTextW(self.chk_forced, to_wide_null(lang.tr(TextKey::ChkForced)).as_ptr());
             ffi::SetWindowTextW(self.btn_add_empty, to_wide_null(lang.tr(TextKey::BtnAdd)).as_ptr());
             ffi::SetWindowTextW(self.lbl_files, to_wide_null(lang.tr(TextKey::FilesSelected)).as_ptr());
+            ffi::SetWindowTextW(self.lbl_signature, to_wide_null(lang.tr(TextKey::Signature)).as_ptr());
 
             ffi::SetWindowTextW(self.btn_unlock_main, to_wide_null(lang.tr(TextKey::BtnUnlock)).as_ptr());
             ffi::SetWindowTextW(self.btn_unlock_arrow, to_wide_null("▾").as_ptr());
@@ -472,7 +477,7 @@ impl AppState {
             // Compact, balanced Empty State card + primary Cobalt `Parcourir` button
             let btn_w = self.scale(116);
             let btn_h = self.scale(32);
-            let bottom_zone = self.scale(52);
+            let bottom_zone = self.scale(74);
             let top_list_h = (h - top_list_y - bottom_zone).max(self.scale(110));
 
             let card = ffi::Rect {
@@ -502,6 +507,15 @@ impl AppState {
                     btn_h,
                     ffi::TRUE,
                 );
+                // Discreet clickable footer credit, centered under the empty-state card
+                ffi::MoveWindow(
+                    self.lbl_signature,
+                    pad,
+                    h - self.scale(24),
+                    full_w,
+                    self.scale(16),
+                    ffi::TRUE,
+                );
             }
 
             for ctrl in [
@@ -521,12 +535,13 @@ impl AppState {
             // Active dual-pane Fluent layout
             let strip_h = self.scale(54);
             let detail_lbl_h = self.scale(24);
-            let avail_h = (h - top_list_y - pad).max(self.scale(220));
+            let footer_h = self.scale(26);
+            let avail_h = (h - top_list_y - pad - footer_h).max(self.scale(220));
             let top_list_h = ((avail_h - strip_h - detail_lbl_h) * 42 / 100).max(self.scale(86));
             let strip_y = top_list_y + top_list_h;
             let detail_y = strip_y + strip_h;
             let bot_list_y = detail_y + detail_lbl_h;
-            let bot_list_h = (h - bot_list_y - pad).max(self.scale(80));
+            let bot_list_h = (h - bot_list_y - pad - footer_h).max(self.scale(80));
 
             let top_card = ffi::Rect {
                 left: pad,
@@ -581,6 +596,15 @@ impl AppState {
                 ffi::MoveWindow(self.btn_unlock_main, split_x, split_y, main_w, split_h, ffi::TRUE);
                 ffi::MoveWindow(self.btn_unlock_arrow, split_x + main_w, split_y, arrow_w, split_h, ffi::TRUE);
                 ffi::MoveWindow(self.btn_add_active, add_x, add_y, add_w, add_h, ffi::TRUE);
+                // Discreet clickable footer credit, centered under the lock list
+                ffi::MoveWindow(
+                    self.lbl_signature,
+                    pad,
+                    h - self.scale(24),
+                    full_w,
+                    self.scale(16),
+                    ffi::TRUE,
+                );
 
                 ffi::MoveWindow(self.lbl_detail, pad, detail_y + self.scale(4), full_w, self.scale(18), ffi::TRUE);
                 ffi::MoveWindow(
@@ -1585,6 +1609,51 @@ unsafe extern "system" fn list_items_subclass_proc(
     unsafe { def_subclass_proc(hwnd, msg, wparam, lparam) }
 }
 
+/// Author portfolio — opened by clicking the discreet footer credit.
+const PORTFOLIO_URL: &str = "https://portfolio-nine-jade-22.vercel.app/";
+
+/// Opens the author portfolio in the default browser via `ShellExecuteW` (zero dependencies).
+fn open_portfolio_link(owner: ffi::HWND) {
+    let op = to_wide_null("open");
+    let url = to_wide_null(PORTFOLIO_URL);
+    unsafe {
+        ffi::ShellExecuteW(
+            owner,
+            op.as_ptr(),
+            url.as_ptr(),
+            core::ptr::null(),
+            core::ptr::null(),
+            ffi::SW_SHOWNORMAL,
+        );
+    }
+}
+
+/// Subclass proc for the discreet footer credit: hand cursor + click opens the author portfolio.
+unsafe extern "system" fn signature_subclass_proc(
+    hwnd: ffi::HWND,
+    msg: ffi::UINT,
+    wparam: ffi::WPARAM,
+    lparam: ffi::LPARAM,
+    uid_subclass: usize,
+    _ref_data: usize,
+) -> ffi::LRESULT {
+    if msg == ffi::WM_SETCURSOR && ((lparam as i32) & 0xFFFF) == ffi::HTCLIENT {
+        let hand = unsafe { ffi::LoadCursorW(core::ptr::null_mut(), ffi::IDC_HAND) };
+        unsafe {
+            ffi::SetCursor(hand);
+        }
+        return 1;
+    } else if msg == ffi::WM_LBUTTONDOWN {
+        open_portfolio_link(hwnd);
+        return 0;
+    } else if msg == 0x0082 {
+        unsafe {
+            remove_window_subclass(hwnd, signature_subclass_proc, uid_subclass);
+        }
+    }
+    unsafe { def_subclass_proc(hwnd, msg, wparam, lparam) }
+}
+
 /// Subclass proc for owner-drawn buttons to provide crisp live Fluent hover feedback.
 unsafe extern "system" fn button_hover_subclass_proc(
     hwnd: ffi::HWND,
@@ -1724,6 +1793,7 @@ pub fn run_gui(initial_paths: Vec<PathBuf>, lang_override: Option<Lang>) -> i32 
         font_title: core::ptr::null_mut(),
         font_small_bold: core::ptr::null_mut(),
         font_hint_title: core::ptr::null_mut(),
+        font_mono: core::ptr::null_mut(),
         list_items: core::ptr::null_mut(),
         list_locks: core::ptr::null_mut(),
         row_imagelist: core::ptr::null_mut(),
@@ -1736,6 +1806,7 @@ pub fn run_gui(initial_paths: Vec<PathBuf>, lang_override: Option<Lang>) -> i32 
         btn_help_forced: core::ptr::null_mut(),
         lbl_files: core::ptr::null_mut(),
         lbl_detail: core::ptr::null_mut(),
+        lbl_signature: core::ptr::null_mut(),
         hover_id: 0,
         forced_mode: false,
         items: Vec::new(),
@@ -1844,8 +1915,11 @@ unsafe extern "system" fn wnd_proc(
 
         ffi::WM_CTLCOLORSTATIC | ffi::WM_CTLCOLORBTN => {
             let hdc = wparam as ffi::HDC;
+            let ctrl = lparam as ffi::HWND;
+            // The footer credit stays deliberately discreet: soft gray instead of primary text
+            let is_signature = !state.lbl_signature.is_null() && ctrl == state.lbl_signature;
             unsafe {
-                ffi::SetTextColor(hdc, COL_TEXT);
+                ffi::SetTextColor(hdc, if is_signature { COL_SUBTEXT } else { COL_TEXT });
                 ffi::SetBkColor(hdc, COL_BG);
                 ffi::SetBkMode(hdc, ffi::TRANSPARENT_BK);
             }
@@ -2055,6 +2129,7 @@ unsafe extern "system" fn wnd_proc(
                     st.font_title,
                     st.font_small_bold,
                     st.font_hint_title,
+                    st.font_mono,
                 ] {
                     if !gdi.is_null() {
                         ffi::DeleteObject(gdi);
@@ -2100,6 +2175,7 @@ unsafe fn init_window_controls(hwnd: ffi::HWND, state: &mut AppState) {
     state.dpi = if dpi > 0 { dpi as u32 } else { 96 };
 
     let face = to_wide_null("Segoe UI");
+    let face_mono = to_wide_null("Consolas");
     state.bg_brush = unsafe { ffi::CreateSolidBrush(COL_BG) };
     state.card_brush = unsafe { ffi::CreateSolidBrush(COL_CARD) };
     state.font = create_font(-state.scale(12), ffi::FW_NORMAL, &face);
@@ -2107,6 +2183,7 @@ unsafe fn init_window_controls(hwnd: ffi::HWND, state: &mut AppState) {
     state.font_title = create_font(-state.scale(19), 700, &face);
     state.font_small_bold = create_font(-state.scale(11), ffi::FW_SEMIBOLD, &face);
     state.font_hint_title = create_font(-state.scale(14), ffi::FW_SEMIBOLD, &face);
+    state.font_mono = create_font(-state.scale(10), ffi::FW_NORMAL, &face_mono);
 
     let h_inst = unsafe { ffi::GetModuleHandleW(core::ptr::null()) };
     let cls_btn = to_wide_null("BUTTON");
@@ -2135,6 +2212,14 @@ unsafe fn init_window_controls(hwnd: ffi::HWND, state: &mut AppState) {
 
     state.lbl_files = make_ctrl(cls_static.as_ptr(), lang.tr(TextKey::FilesSelected), ffi::WS_VISIBLE, 0, IDC_LBL_FILES);
     state.lbl_detail = make_ctrl(cls_static.as_ptr(), "", ffi::SS_CENTERIMAGE | ffi::SS_ENDELLIPSIS, 0, IDC_LBL_DETAIL);
+    // Discreet footer credit: hacker-style signature, clickable -> author portfolio
+    state.lbl_signature = make_ctrl(
+        cls_static.as_ptr(),
+        lang.tr(TextKey::Signature),
+        ffi::WS_VISIBLE | ffi::SS_CENTER | ffi::SS_NOTIFY,
+        0,
+        IDC_LBL_SIGNATURE,
+    );
 
     // Modern borderless Explorer-themed ListViews (framed by crisp 1px rounded GDI card borders!)
     state.list_items = make_ctrl(
@@ -2175,6 +2260,8 @@ unsafe fn init_window_controls(hwnd: ffi::HWND, state: &mut AppState) {
             }
         }
         set_window_subclass(state.list_items, list_items_subclass_proc, 1, hwnd as usize);
+        // Discreet footer credit: hand cursor + click -> author portfolio
+        set_window_subclass(state.lbl_signature, signature_subclass_proc, 9, hwnd as usize);
     }
 
     // Primary Cobalt `Parcourir` button (Empty state)
@@ -2234,6 +2321,7 @@ unsafe fn init_window_controls(hwnd: ffi::HWND, state: &mut AppState) {
         for h in [state.lbl_files, state.lbl_detail, state.list_items, state.list_locks] {
             ffi::SendMessageW(h, 0x0030, state.font as ffi::WPARAM, 1);
         }
+        ffi::SendMessageW(state.lbl_signature, 0x0030, state.font_mono as ffi::WPARAM, 1);
         for (uid, btn) in [
             (2usize, state.btn_add_empty),
             (3, state.btn_unlock_main),
@@ -2283,6 +2371,9 @@ fn handle_command(state: &mut AppState, id: usize) {
         }
         CMD_UNLOCK_ARROW => {
             show_unlock_dropdown(state.hwnd, state.btn_unlock_arrow, lang);
+        }
+        CMD_SIGNATURE => {
+            open_portfolio_link(state.hwnd);
         }
         CMD_HELP_FORCED => {
             show_msgbox(

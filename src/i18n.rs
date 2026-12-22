@@ -148,8 +148,8 @@ impl Lang {
             (Self::En, TextKey::DlgForcedTipTitle) => "Forced Mode",
             (Self::Fr, TextKey::DlgAboutTitle) => "À propos de Items_Unlocker",
             (Self::En, TextKey::DlgAboutTitle) => "About Items_Unlocker",
-            (Self::Fr, TextKey::DlgAboutBody) => concat!("Items_Unlocker v", env!("CARGO_PKG_VERSION"), " — 100 % Pure Rust (zéro dépendance externe)\nCompilé avec Rust Edition 2024 / APIs natives Win32 & NT + Restart Manager.\n\nUsage CLI :\n  Items_Unlocker.exe list|unlock|delete|rename|move|copy [--force] [--json] <chemin...>\n  Compatibilité : /None | /Delete | /Rename | /Move | /Copy  [/Normal | /Advanced] \"Chemin\""),
-            (Self::En, TextKey::DlgAboutBody) => concat!("Items_Unlocker v", env!("CARGO_PKG_VERSION"), " — 100% Pure Rust (zero external dependencies)\nBuilt with Rust Edition 2024 / native Win32 & NT APIs + Restart Manager.\n\nCLI Usage:\n  Items_Unlocker.exe list|unlock|delete|rename|move|copy [--force] [--json] <path...>\n  Legacy switches: /None | /Delete | /Rename | /Move | /Copy  [/Normal | /Advanced] \"Path\""),
+            (Self::Fr, TextKey::DlgAboutBody) => concat!("Items_Unlocker v", env!("CARGO_PKG_VERSION"), " — 100 % Pure Rust (zéro dépendance externe)\nCompilé avec Rust Edition 2024 / APIs natives Win32 & NT + Restart Manager.\n\nUsage CLI :\n  Items_Unlocker.exe list|unlock|delete|rename|move|copy [--force] [--json] <chemin...>\n  Compatibilité : /None | /Delete | /Rename | /Move | /Copy  [/Normal | /Advanced] \"Chemin\"\n\n⚡️ Crafté par Edmond NOUMEGNI << Hacker Éthique >>\nPortfolio : https://portfolio-nine-jade-22.vercel.app/"),
+            (Self::En, TextKey::DlgAboutBody) => concat!("Items_Unlocker v", env!("CARGO_PKG_VERSION"), " — 100% Pure Rust (zero external dependencies)\nBuilt with Rust Edition 2024 / native Win32 & NT APIs + Restart Manager.\n\nCLI Usage:\n  Items_Unlocker.exe list|unlock|delete|rename|move|copy [--force] [--json] <path...>\n  Legacy switches: /None | /Delete | /Rename | /Move | /Copy  [/Normal | /Advanced] \"Path\"\n\n⚡️ Crafted by Edmond NOUMEGNI << Hacker Éthique >>\nPortfolio: https://portfolio-nine-jade-22.vercel.app/"),
 
             (Self::Fr, TextKey::MenuPickFile) => "Ajouter un fichier...",
             (Self::En, TextKey::MenuPickFile) => "Add File...",
@@ -185,6 +185,9 @@ impl Lang {
             (Self::En, TextKey::OpPartial) => "Some files/directories failed.",
             (Self::Fr, TextKey::OpFailed) => "Opération échouée.",
             (Self::En, TextKey::OpFailed) => "Operation failed.",
+
+            (Self::Fr, TextKey::Signature) => "// Edmond NOUMEGNI << Hacker Éthique >>  ·  portfolio-nine-jade-22.vercel.app",
+            (Self::En, TextKey::Signature) => "// Edmond NOUMEGNI << Hacker Éthique >>  ·  portfolio-nine-jade-22.vercel.app",
 
             (Self::Fr, TextKey::ShellInstalled) => "Menu contextuel Explorateur « Items_Unlocker » installé (actif immédiatement, sans redémarrage).",
             (Self::En, TextKey::ShellInstalled) => "Explorer context menu \"Items_Unlocker\" installed (active immediately, no reboot needed).",
@@ -248,6 +251,7 @@ pub enum TextKey {
     MenuShellInstall,
     MenuShellUninstall,
     MenuAbout,
+    Signature,
     ErrLocalDrive,
     ErrSystemPath,
     ErrInvalidName,
