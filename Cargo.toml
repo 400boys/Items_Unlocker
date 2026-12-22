@@ -1,0 +1,39 @@
+[package]
+name = "Items_Unlocker"
+version = "0.5.7"
+edition = "2024"
+rust-version = "1.100"
+description = "High-performance 100% pure Rust Windows file and folder unlocker (zero external dependencies)"
+license = "MIT"
+readme = "README.md"
+
+[lib]
+name = "items_unlocker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "Items_Unlocker"
+path = "src/main.rs"
+
+# Intentionally ZERO external dependencies — 100% pure Rust (`std` + direct Windows/NT ABI).
+[dependencies]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unused_must_use = "warn"
+
+[lints.cargo]
+unused_dependencies = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+debug = false
+incremental = false
