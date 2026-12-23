@@ -1,14 +1,18 @@
-//! Pure-Rust build script that:
-//! 1. Decodes `assets/logo.png` (RGBA PNG) with a zero-dependency RFC 1950/1951 DEFLATE decoder.
-//! 2. Strips isolated stray dust speckles outside the main padlock silhouette and computes exact opaque bounds.
-//! 3. Emits a spec-compliant Win64 COFF `.rsrc` object containing:
-//!    - `RT_MANIFEST` (ID 24: ComCtl32 v6, PerMonitorV2, longPathAware)
-//!    - Multi-resolution `RT_ICON` (IDs 1..8: 256, 64, 48, 40, 32, 24, 20, 16 px PNG-in-ICO)
-//!    - `RT_GROUP_ICON` (ID 1 referencing all 8 icon sizes)
-//! 4. Emits a high-res (`96px` tall, aspect-preserving) premultiplied BGRA header logo into `OUT_DIR/logo_header.bgra`
-//!    for razor-sharp native alpha-blended rendering in the GUI header.
-//!
-//! Zero external tools (`rc.exe` / `windres`) and zero external crate dependencies.
+// Pure-Rust build script that:
+// 1. Decodes `assets/logo.png` (RGBA PNG) with a zero-dependency RFC 1950/1951 DEFLATE decoder.
+// 2. Strips isolated stray dust speckles outside the main padlock silhouette and computes exact opaque bounds.
+// 3. Emits a spec-compliant Win64 COFF `.rsrc` object containing:
+//    - `RT_MANIFEST` (ID 24: ComCtl32 v6, PerMonitorV2, longPathAware)
+//    - Multi-resolution `RT_ICON` (IDs 1..8: 256, 64, 48, 40, 32, 24, 20, 16 px PNG-in-ICO)
+//    - `RT_GROUP_ICON` (ID 1 referencing all 8 icon sizes)
+// 4. Emits a high-res (`96px` tall, aspect-preserving) premultiplied BGRA header logo into `OUT_DIR/logo_header.bgra`
+//    for razor-sharp native alpha-blended rendering in the GUI header.
+//
+// Zero external tools (`rc.exe` / `windres`) and zero external crate dependencies.
+//
+// NOTE: this file is also textually included by `installer/build.rs` (same pipeline, different
+// manifest) — so it must not use `//!` inner doc comments, and `include_bytes!` paths here
+// always resolve relative to THIS file's directory.
 
 use std::collections::VecDeque;
 use std::env;
@@ -23,6 +27,30 @@ fn main() {
     let obj_path = out_dir.join("items_unlocker_rsrc.o");
     let header_logo_path = out_dir.join("logo_header.bgra");
     let version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.5.7".to_string());
+    // Shared pipeline: the standalone `installer/` crate re-runs this script and gets an
+    // elevated `requireAdministrator` manifest under the `Items_Unlocker_Setup` identity.
+    let (manifest_name, manifest_level, manifest_desc) = match env::var("CARGO_PKG_NAME").as_deref() {
+        Ok("Items_Unlocker_Setup") => (
+            "Items_Unlocker_Setup",
+            "requireAdministrator",
+            "Items_Unlocker Setup - Pure Rust Windows Installer",
+        ),
+        _ => (
+            "Items_Unlocker",
+            "highestAvailable",
+            "Items_Unlocker - Pure Rust Windows File &amp; Folder Unlocker",
+        ),
+    };
+    if manifest_name == "Items_Unlocker_Setup" {
+        // The setup binary embeds the application executable at compile time.
+        let app_exe = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
+            .join("../target/release/Items_Unlocker.exe");
+        assert!(
+            app_exe.exists(),
+            "Items_Unlocker.exe introuvable — compilez d'abord l'application avec `cargo build --release` à la racine du dépôt (attendu : {})",
+            app_exe.display()
+        );
+    }
 
     let logo = decode_png_rgba(include_bytes!("assets/logo.png"));
     let cleaned = remove_isolated_speckles(&logo, 8, 512);
@@ -54,7 +82,7 @@ fn main() {
     header_blob.extend_from_slice(&header_bgra);
     fs::write(&header_logo_path, &header_blob).expect("failed to write header logo bgra");
 
-    let (rsrc_bytes, reloc_offsets) = build_rsrc_section(&version, &icons);
+    let (rsrc_bytes, reloc_offsets) = build_rsrc_section(&version, &icons, manifest_name, manifest_level, manifest_desc);
     let obj_bytes = wrap_in_win64_coff_obj(&rsrc_bytes, &reloc_offsets);
     fs::write(&obj_path, &obj_bytes).expect("failed to write COFF .rsrc object");
     println!("cargo:rustc-link-arg={}", obj_path.display());
@@ -764,12 +792,18 @@ fn align4(buf: &mut Vec<u8>) {
 /// - `RT_ICON` (3): IDs 1..N
 /// - `RT_GROUP_ICON` (14): ID 1 referencing all icons
 /// - `RT_MANIFEST` (24): ID 1
-fn build_rsrc_section(version: &str, icons: &[(u32, u16, Vec<u8>)]) -> (Vec<u8>, Vec<u32>) {
+fn build_rsrc_section(
+    version: &str,
+    icons: &[(u32, u16, Vec<u8>)],
+    manifest_name: &str,
+    manifest_level: &str,
+    manifest_desc: &str,
+) -> (Vec<u8>, Vec<u32>) {
     let manifest = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="{version}.0" processorArchitecture="amd64" name="Items_Unlocker" type="win32"/>
-  <description>Items_Unlocker - Pure Rust Windows File &amp; Folder Unlocker</description>
+  <assemblyIdentity version="{version}.0" processorArchitecture="amd64" name="{manifest_name}" type="win32"/>
+  <description>{manifest_desc}</description>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
@@ -778,7 +812,7 @@ fn build_rsrc_section(version: &str, icons: &[(u32, u16, Vec<u8>)]) -> (Vec<u8>,
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
-        <requestedExecutionLevel level="highestAvailable" uiAccess="false"/>
+        <requestedExecutionLevel level="{manifest_level}" uiAccess="false"/>
       </requestedPrivileges>
     </security>
   </trustInfo>

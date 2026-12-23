@@ -1,11 +1,11 @@
-//! Native Windows 10/11 Explorer Context Menu integration via clean Registry cascading verbs.
+//! Native Windows 10/11 Explorer Context Menu integration via clean Registry verbs.
 //!
-//! Unlike legacy ATL COM DLL injection (`IObitUnlockerExtension.dll`), Windows 10/11 natively
-//! supports multi-level cascading menus (`SubCommands`) under `HKCU\Software\Classes\*` and
-//! `Directory\shell\Items_Unlocker`:
-//!   - Zero DLL loaded into `explorer.exe` (zero crash risk, zero locked-file reboot loops).
+//! Registers a direct top-level **`Items_Unlocker`** entry with the embedded gear-padlock
+//! icon on all files (`*\shell\Items_Unlocker`) and directories (`Directory\shell\Items_Unlocker`):
+//!   - Zero ATL/COM DLL injected into `explorer.exe` (zero crash risk, zero locked-file reboot loops).
+//!   - Appears right in the classic right-click menu alongside 7-Zip / Defender, with the app's icon.
 //!   - Works immediately without restarting Windows or Explorer.
-//!   - Cleanly uninstalls with a single click / CLI command.
+//!   - Cleanly uninstalls with a single click / CLI command (`Items_Unlocker shell uninstall`).
 
 use std::io;
 
@@ -15,42 +15,35 @@ use super::handle::{RegKey, RegRoot};
 const SHELL_ROOTS: &[&str] = &[
     r"Software\Classes\*\shell\Items_Unlocker",
     r"Software\Classes\Directory\shell\Items_Unlocker",
+];
+
+const LEGACY_ROOTS: &[&str] = &[
+    r"Software\Classes\*\shell\Items_Unlocker",
+    r"Software\Classes\Directory\shell\Items_Unlocker",
     r"Software\Classes\Folder\shell\Items_Unlocker",
 ];
 
-/// Installs the cascading Explorer right-click menu for the current user (no admin required).
+/// Installs the direct Explorer right-click entry **`Items_Unlocker`** (with icon) for the current user.
 pub fn install_context_menu() -> io::Result<()> {
     let exe = ffi::current_exe_path();
     let exe_str = exe.to_string_lossy().into_owned();
     let icon_val = format!("\"{exe_str}\",0");
+    let cmd_val = format!("\"{exe_str}\" \"%1\"");
+
+    // Clean any older subkeys (such as legacy cascading `shell` children or `Folder` root).
+    for legacy in LEGACY_ROOTS {
+        let _ = RegKey::delete_tree(RegRoot::CurrentUser, legacy);
+    }
 
     for base in SHELL_ROOTS {
         let root = RegKey::create(RegRoot::CurrentUser, base, ffi::KEY_WRITE)?;
+        root.set_sz("", "Items_Unlocker")?;
         root.set_sz("MUIVerb", "Items_Unlocker")?;
         root.set_sz("Icon", &icon_val)?;
-        root.set_sz("SubCommands", "")?;
+        root.set_sz("MultiSelectModel", "Player")?;
 
-        let shell_sub = format!("{base}\\shell");
-        let _shell_key = RegKey::create(RegRoot::CurrentUser, &shell_sub, ffi::KEY_WRITE)?;
-
-        let entries = [
-            ("01_unlock", "Débloquer / Unlock", &format!("\"{exe_str}\" /None \"%1\"")),
-            ("02_delete", "Débloquer && Supprimer / Unlock && Delete", &format!("\"{exe_str}\" /Delete \"%1\"")),
-            ("03_rename", "Débloquer && Renommer / Unlock && Rename", &format!("\"{exe_str}\" /Rename \"%1\"")),
-            ("04_move", "Débloquer && Déplacer / Unlock && Move", &format!("\"{exe_str}\" /Move \"%1\"")),
-            ("05_copy", "Débloquer && Copier / Unlock && Copy", &format!("\"{exe_str}\" /Copy \"%1\"")),
-        ];
-
-        for (sub_name, label, cmd) in entries {
-            let item_key_path = format!("{shell_sub}\\{sub_name}");
-            let item_key = RegKey::create(RegRoot::CurrentUser, &item_key_path, ffi::KEY_WRITE)?;
-            item_key.set_sz("MUIVerb", label)?;
-            item_key.set_sz("Icon", &icon_val)?;
-
-            let cmd_key_path = format!("{item_key_path}\\command");
-            let cmd_key = RegKey::create(RegRoot::CurrentUser, &cmd_key_path, ffi::KEY_WRITE)?;
-            cmd_key.set_sz("", cmd)?;
-        }
+        let cmd_key = RegKey::create(RegRoot::CurrentUser, &format!("{base}\\command"), ffi::KEY_WRITE)?;
+        cmd_key.set_sz("", &cmd_val)?;
     }
 
     unsafe {
@@ -65,10 +58,10 @@ pub fn install_context_menu() -> io::Result<()> {
     Ok(())
 }
 
-/// Uninstalls the Explorer context menu cleanly.
+/// Uninstalls the Explorer context menu cleanly (per-user entries).
 pub fn uninstall_context_menu() -> io::Result<()> {
-    for base in SHELL_ROOTS {
-        RegKey::delete_tree(RegRoot::CurrentUser, base)?;
+    for legacy in LEGACY_ROOTS {
+        let _ = RegKey::delete_tree(RegRoot::CurrentUser, legacy);
     }
 
     unsafe {
@@ -83,10 +76,18 @@ pub fn uninstall_context_menu() -> io::Result<()> {
     Ok(())
 }
 
-/// Returns `true` if the Explorer context menu is currently installed for the current user.
+/// Returns `true` if the Explorer context menu is installed either machine-wide (`HKLM`)
+/// or for the current user (`HKCU`).
 #[must_use]
 pub fn is_context_menu_installed() -> bool {
+    let hklm_roots = [
+        r"SOFTWARE\Classes\*\shell\Items_Unlocker",
+        r"SOFTWARE\Classes\Directory\shell\Items_Unlocker",
+    ];
     SHELL_ROOTS
         .iter()
         .all(|base| RegKey::open(RegRoot::CurrentUser, base, ffi::KEY_READ).is_ok())
+        || hklm_roots
+            .iter()
+            .all(|base| RegKey::open(RegRoot::LocalMachine, base, ffi::KEY_READ).is_ok())
 }

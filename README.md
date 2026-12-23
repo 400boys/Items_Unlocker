@@ -78,7 +78,7 @@
 ## 🧠 Architecture 100 % Rust — comment ça marche ?
 
 ```
-Items_Unlocker.exe (882 Ko)
+Items_Unlocker.exe (882 Ko)                Items_Unlocker_Setup.exe (1,5 Mo)
 ├── build.rs        → pipeline PNG→ICO→COFF .rsrc écrit en Rust pur (sans rc.exe/windres)
 ├── src/gui/        → GUI Win32 native (DWM + ComCtl32 v6 + NM_CUSTOMDRAW, ~3 270 lignes)
 ├── src/cli.rs      → CLI moderne + compatibilité IObit + --json
@@ -89,8 +89,12 @@ Items_Unlocker.exe (882 Ko)
     ├── process.rs  → PEB x64, chemins d'images, cache de lecteurs NT, termination sûre
     ├── unlocker.rs → orchestration Normal/Forcé + rapports par cible
     ├── fs_ops.rs   → opérations fichiers post-déblocage + garde-fous chemins système
-    ├── shell.rs    → intégration menu contextuel Explorateur (registre, sans DLL)
+    ├── shell.rs    → menu contextuel Explorateur (registre, sans DLL)
     └── ffi.rs      → bindings Win32/NT typés (user32, gdi32, ntdll, rstrtmgr, dwmapi…)
+
+installer/  → installeur 100 % Rust : assistant Fluent (licence MIT obligatoire, dossier,
+              menu contextuel clic droit, raccourcis COM .lnk), manifeste requireAdministrator,
+              app embarquée, désinstallateur propre — réutilise le même pipeline build.rs
 ```
 
 ### Détection des verrous — 4 étages complémentaires
@@ -117,21 +121,42 @@ Items_Unlocker.exe (882 Ko)
 
 ## 🚀 Installation
 
-### Option A — Binaire portable (recommandé)
+### Option A — Installateur graphique (recommandé)
 
-Téléchargez [`Items_Unlocker.exe`](../../releases/latest) depuis les Releases et… c'est tout. Aucune installation, aucune DLL, aucun driver.
+Téléchargez [`Items_Unlocker_Setup_x64.exe`](../../releases/latest) depuis les Releases et lancez-le (élévation UAC automatique) :
 
-> ⚠️ SmartScreen peut afficher un avertissement sur les nouveaux binaires sans certificat : c'est normal, le code est open source, vous pouvez le compiler vous-même (option B).
+<div align="center">
+<table><tr>
+<td><img src="docs/screenshots/05-setup-license.png" alt="Contrat de licence" width="330"/></td>
+<td><img src="docs/screenshots/06-setup-options.png" alt="Dossier & options" width="330"/></td>
+</tr></table>
+</div>
 
-### Option B — Compiler depuis les sources
+L'assistant **Fluent Windows 11** (100 % Pure Rust, lui aussi) propose :
+
+1. **Contrat de licence MIT** complet — bouton *Suivant* verrouillé tant que « J'accepte les termes » n'est pas coché ;
+2. **Dossier d'installation** (`C:\Program Files\Items_Unlocker`, avec `Parcourir…`) et options : ✅ **entrée « Items_Unlocker » au clic droit** (icône cadenas-engrenage, fichiers *et* dossiers), ✅ raccourci Bureau, ✅ raccourcis Menu Démarrer ;
+3. Enregistrement dans *Paramètres Windows → Applications installées* avec **désinstallateur propre** (clés de registre, raccourcis et fichiers supprimés, sans redémarrage).
+
+Déploiement silencieux (GPO / scripts) : `Items_Unlocker_Setup_x64.exe /S` · Désinstallation silencieuse : `Uninstall_Items_Unlocker.exe /S /uninstall`.
+
+> 💡 Après installation, l'entrée **« Items_Unlocker »** apparaît directement dans le menu clic droit de l'Explorateur — sur n'importe quel fichier ou dossier — exactement comme la référence historique, mais **sans aucune DLL injectée dans Explorer** : l'assistant écrit un simple verbe de registre machine (`HKLM\SOFTWARE\Classes`), actif immédiatement.
+
+### Option B — Binaire portable
+
+Téléchargez [`Items_Unlocker.exe`](../../releases/latest) et… c'est tout. Aucune installation, aucune DLL, aucun driver.
+
+> ⚠️ SmartScreen peut afficher un avertissement sur les nouveaux binaires sans certificat : c'est normal, le code est open source, vous pouvez tout compiler vous-même (option C).
+
+### Option C — Compiler depuis les sources
 
 Prérequis : **Rust ≥ 1.100** (stable, cible `x86_64-pc-windows-gnu` ou `-msvc`).
 
 ```bash
 git clone https://github.com/400boys/Items_Unlocker.git
 cd Items_Unlocker
-cargo build --release
-# → target/release/Items_Unlocker.exe  (≈ 882 Ko, portable)
+cargo build --release                 # → target/release/Items_Unlocker.exe  (≈ 882 Ko, portable)
+cd installer && cargo build --release # → installer/target/release/Items_Unlocker_Setup.exe (≈ 1,5 Mo, installeur)
 ```
 
 ---
