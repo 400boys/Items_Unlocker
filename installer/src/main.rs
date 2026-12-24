@@ -1020,20 +1020,25 @@ unsafe fn create_shortcut(link_path: &str, target: &str, icon: &str, args: &str)
         type Fn1 = unsafe extern "system" fn(*mut c_void, *const u16) -> HRESULT;
         type Fn2 = unsafe extern "system" fn(*mut c_void, *const u16, i32) -> HRESULT;
 
+        // IShellLinkW vtable order — verified against shobjidl_core.h (IShellLinkW : IUnknown):
+        // 3=GetPath, 4=GetIDList, 5=SetIDList, 6=GetDescription, 7=SetDescription,
+        // 8=GetWorkingDirectory, 9=SetWorkingDirectory, 10=GetArguments, 11=SetArguments,
+        // 12=GetHotkey, 13=SetHotkey, 14=GetShowCmd, 15=SetShowCmd, 16=GetIconLocation,
+        // 17=SetIconLocation, 18=SetRelativePath, 19=Resolve, 20=SetPath (last).
         let target_w = to_wide_null(target);
-        let set_path: Fn1 = unsafe { core::mem::transmute(vtable_entry(unk, 3)) };
+        let set_path: Fn1 = unsafe { core::mem::transmute(vtable_entry(unk, 20)) };
         let hr = unsafe { set_path(unk, target_w.as_ptr()) };
         if hr != ffi::S_OK {
             return Err(format!("IShellLinkW::SetPath failed ({hr})"));
         }
 
         let icon_w = to_wide_null(icon);
-        let set_icon: Fn2 = unsafe { core::mem::transmute(vtable_entry(unk, 7)) };
+        let set_icon: Fn2 = unsafe { core::mem::transmute(vtable_entry(unk, 17)) };
         unsafe { set_icon(unk, icon_w.as_ptr(), 0) };
 
         if !args.is_empty() {
             let args_w = to_wide_null(args);
-            let set_args: Fn1 = unsafe { core::mem::transmute(vtable_entry(unk, 9)) };
+            let set_args: Fn1 = unsafe { core::mem::transmute(vtable_entry(unk, 11)) };
             unsafe { set_args(unk, args_w.as_ptr()) };
         }
 
@@ -1070,14 +1075,16 @@ unsafe fn create_shortcut(link_path: &str, target: &str, icon: &str, args: &str)
 
 /// Creates the common Desktop / Start Menu shortcuts for the app and the uninstaller.
 unsafe fn create_app_shortcuts(exe: &str, unins: &str, desk: bool, sm: bool) -> Result<(), String> {
-    if desk
-        && let Some(folder) = shell_folder(ffi::CSIDL_COMMON_DESKTOPDIRECTORY)
-    {
+    if desk {
+        let Some(folder) = shell_folder(ffi::CSIDL_COMMON_DESKTOPDIRECTORY) else {
+            return Err("SHGetFolderPathW(CSIDL_COMMON_DESKTOPDIRECTORY) failed".to_string());
+        };
         unsafe { create_shortcut(&format!("{folder}\\Items_Unlocker.lnk"), exe, exe, "")?; }
     }
-    if sm
-        && let Some(folder) = shell_folder(ffi::CSIDL_COMMON_PROGRAMS)
-    {
+    if sm {
+        let Some(folder) = shell_folder(ffi::CSIDL_COMMON_PROGRAMS) else {
+            return Err("SHGetFolderPathW(CSIDL_COMMON_PROGRAMS) failed".to_string());
+        };
         unsafe {
             create_shortcut(&format!("{folder}\\Items_Unlocker.lnk"), exe, exe, "")?;
             create_shortcut(
@@ -1727,9 +1734,17 @@ fn main() {
             sm_shortcut: true,
         };
         let mut noop: Box<dyn FnMut(Key)> = Box::new(|_| {});
+        let log_path = std::env::temp_dir().join("Items_Unlocker_setup.log");
         match run_install_steps(&opts, &mut noop) {
-            Ok(()) => 0,
+            Ok(()) => {
+                let _ = std::fs::write(
+                    &log_path,
+                    format!("OK v{APP_VERSION} dir={} ctx=1 desk=1 sm=1\n", opts.dir),
+                );
+                0
+            }
             Err(e) => {
+                let _ = std::fs::write(&log_path, format!("ERR v{APP_VERSION}: {e}\n"));
                 msg_box(
                     core::ptr::null_mut(),
                     &e,
